@@ -27,6 +27,7 @@ class BenchmarkConfig:
 
 
 def run_benchmark(config: BenchmarkConfig) -> pandas.DataFrame | None:
+    print(config)
     results: list[pandas.DataFrame] = []
 
     while len(results) < config.number_of_samples:
@@ -49,14 +50,18 @@ def run_benchmark(config: BenchmarkConfig) -> pandas.DataFrame | None:
                     for agent_name in config.agent_names[: config.number_of_agents]
                 ]
 
-                result = [
-                    future.result()
-                    for future in as_completed(futures)
-                    if future.result() is not None
-                ]
+                result = pandas.concat(
+                    [
+                        future.result()
+                        for future in as_completed(futures)
+                        if future.result() is not None
+                    ]
+                )
 
                 if len(result) == config.number_of_agents:
-                    results.append(pandas.concat(result))
+                    print(" [+] Successfully collected data from all agents!")
+                    print(result)
+                    results.append(result)
                 else:
                     print("Some agents failed to provide data.")
 
