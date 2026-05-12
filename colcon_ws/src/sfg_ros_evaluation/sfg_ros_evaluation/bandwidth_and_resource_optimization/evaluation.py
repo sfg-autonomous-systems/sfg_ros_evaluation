@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 import argparse
 
-import numpy as np
-import pandas as pd
+import numpy
+import pandas
 
 
-def get_latex(varname: str, df: pd.DataFrame, metric: str) -> str:
+def get_latex(varname: str, df: pandas.DataFrame, metric: str) -> str:
     data = " \\\\\n    ".join(
         f"{x} {y} {err}"
         for x, y, err in zip(
@@ -17,8 +17,8 @@ def get_latex(varname: str, df: pd.DataFrame, metric: str) -> str:
     return f"\\pgfplotstableread[row sep=crcr]{{\n    x y err \\\\\n    {data} \\\\\n}}\\{varname}\n"
 
 
-def get_slope(df: pd.DataFrame, metric: str) -> float:
-    return np.polyfit(df["number_of_local_subscribers"], df[f"{metric}_mean"], 1)[0]
+def get_slope(df: pandas.DataFrame, metric: str) -> float:
+    return numpy.polyfit(df["number_of_local_subscribers"], df[f"{metric}_mean"], 1)[0]
 
 
 def main() -> None:
@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument("--filepath", required=True, type=str)
     args = parser.parse_args()
 
-    df = pd.read_csv(args.filepath)
+    df = pandas.read_csv(args.filepath)
 
     sfg_ros = df[df["mode"] == "sfg_ros"]
     ros2 = df[df["mode"] == "ros2"]

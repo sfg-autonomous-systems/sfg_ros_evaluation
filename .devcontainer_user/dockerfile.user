@@ -1,9 +1,10 @@
 FROM sfg-agent-devcontainer AS sfg-sfg-sfg-test
 
 RUN sudo apt update && sudo apt install -y --no-install-recommends \
-        ros-${ROS_DISTRO}-demo-nodes-cpp \
+        iptables \
         python3-fabric \
         python3-numpy \
         python3-pandas \
-        python3-psutil && \
+        python3-psutil \
+        ros-${ROS_DISTRO}-demo-nodes-cpp && \
     sudo apt -y autoremove && sudo apt clean && sudo rm -rf "/var/lib/apt/lists/"*
