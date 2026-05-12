@@ -23,6 +23,7 @@ namespace sfg_ros_evaluation
         std::string m_mode;
         std::set<std::string> m_agents_to_discover;
         double m_start_time;
+        std::uint64_t m_start_bytes_received;
 
         std::set<std::string> m_discovered_agents;
         std::thread m_thread;

@@ -101,12 +101,18 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
         if config.mode == "ros2":
             environment_variables.append(f"-e ROS_DOMAIN_ID={ros_domain_id}")
 
+        agents_to_discover = [
+            agent
+            for agent in config.agent_names[: config.number_of_agents]
+            if agent != agent_name
+        ]
+
         container_cmd = (
             " ${REPOSITORY_DIRECTORY}/.devcontainer/scripts/post_start_command && "
             " source /opt/ros/${ROS_DISTRO}/setup.bash && "
             " cd ${REPOSITORY_DIRECTORY}/colcon_ws && "
             " source install/setup.bash && "
-            f"ros2 launch sfg_ros_evaluation system_dynamics_and_discovery.launch.py mode:={config.mode} agent_names:={','.join(config.agent_names[: config.number_of_agents])}"
+            f"ros2 launch sfg_ros_evaluation system_dynamics_and_discovery.launch.py mode:={config.mode} agents_to_discover:={','.join(agents_to_discover)}"
         )
 
         agent_cmd = (

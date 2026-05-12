@@ -1,6 +1,9 @@
 #include "sfg_ros_evaluation/system_dynamics_and_discovery.hpp"
 
+#include <arpa/inet.h>
 #include <fstream>
+#include <netdb.h>
+#include <sstream>
 
 #include "sfg_utils/agent_utils.hpp"
 #include "sfg_utils/fqn/ros_fqn_builder.hpp"
@@ -13,24 +16,19 @@ namespace sfg_ros_evaluation
         // Declare and retrieve ROS parameters.
         m_mode = declare_parameter("mode", "ros2");
         auto agents_to_discover = declare_parameter("agents_to_discover", std::vector<std::string>());
+        m_agents_to_discover = std::set<std::string>(agents_to_discover.begin(), agents_to_discover.end());
         m_start_time = declare_parameter("start_time", 0.0);
+        m_start_bytes_received = declare_parameter("start_bytes_received", 0);
 
         // Set up interfaces.
         using namespace sfg_utils::fqn;
 
         if (m_mode == "ros2")
         {
-            for (const auto &agent_name : agents_to_discover)
-            {
-                m_agents_to_discover.insert(sfg_utils::agent_utils::sanitize_agent_name(agent_name));
-            }
-            m_agents_to_discover.erase(sfg_utils::agent_utils::sanitize_agent_name(sfg_utils::agent_utils::get_agent_name()));
             m_thread = std::thread(&SystemDynamicsAndDiscovery::listen_to_graph_events, this);
         }
         else if (m_mode == "sfg_ros")
         {
-            m_agents_to_discover = std::set<std::string>(agents_to_discover.begin(), agents_to_discover.end());
-            m_agents_to_discover.erase(sfg_utils::agent_utils::get_agent_name());
             m_agent_discovery_event_subscriber = create_subscription<sfg_agent_msgs::msg::DiscoveryEvent>(
                 RosFqnBuilder().scope(Scope::Local).agent().resource(Resource::Custom, "agent_discovery_event").build(),
                 10,
@@ -134,7 +132,7 @@ namespace sfg_ros_evaluation
             {
                 for (const auto &agent_name : m_agents_to_discover)
                 {
-                    if (topic_name.find(agent_name) != std::string::npos)
+                    if (topic_name.find(sfg_utils::agent_utils::sanitize_agent_name(agent_name)) != std::string::npos)
                     {
                         m_discovered_agents.insert(agent_name);
                     }
@@ -152,12 +150,53 @@ namespace sfg_ros_evaluation
     {
         RCLCPP_INFO(get_logger(), "All agents discovered!");
         auto elapsed_time = rclcpp::Clock(RCL_SYSTEM_TIME).now().seconds() - m_start_time;
+        std::uint64_t bytes_received = 0;
+
+        for (const auto &agent : m_discovered_agents)
+        {
+            auto *host = gethostbyname(agent.c_str());
+
+            if (!host)
+            {
+                RCLCPP_ERROR(get_logger(), "Failed to resolve hostname for agent '%s'.", agent.c_str());
+                return;
+            }
+
+            std::string ip = inet_ntoa(*((struct in_addr *)host->h_addr_list[0]));
+            auto cmd = "sudo iptables -xnvL INPUT | grep ' " + ip + " ' | awk '{print $2}'";
+            auto *pipe = popen(cmd.c_str(), "r");
+
+            if (!pipe)
+            {
+                RCLCPP_ERROR(get_logger(), "Failed to run iptables command for agent '%s'.", agent.c_str());
+                return;
+            }
+
+            char buffer[256];
+
+            while (fgets(buffer, sizeof(buffer), pipe) != nullptr)
+            {
+                std::istringstream iss(buffer);
+                std::uint64_t bytes;
+
+                if (iss >> bytes)
+                {
+                    bytes_received += bytes;
+                }
+                else
+                {
+                    RCLCPP_ERROR(get_logger(), "Failed to parse iptables output for agent '%s'. Output was: %s", agent.c_str(), buffer);
+                }
+            }
+            pclose(pipe);
+        }
+
         std::ofstream output_file(std::getenv("RESULTS_FILEPATH"));
 
         if (output_file.is_open())
         {
-            output_file << "elapsed_time" << std::endl;
-            output_file << elapsed_time << std::endl;
+            output_file << "elapsed_time,bytes_received" << std::endl;
+            output_file << elapsed_time << "," << bytes_received - m_start_bytes_received << std::endl;
             output_file.close();
         }
     }

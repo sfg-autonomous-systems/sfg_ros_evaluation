@@ -1,7 +1,7 @@
 import os
 import socket
+import subprocess
 import time
-from typing import Any
 
 import sfg_utils.launch_utils
 from launch import LaunchContext, LaunchDescription, LaunchDescriptionEntity
@@ -22,94 +22,148 @@ local_namespace = RosFqnBuilder().scope(Scope.Local).agent()
 global_namespace = RosFqnBuilder().scope(Scope.Global).agent()
 
 
-def launch_setup(
-    context: LaunchContext, *args: Any, **kwargs: Any
-) -> list[LaunchDescriptionEntity] | None:
-    mode = context.perform_substitution(LaunchConfiguration("mode"))
-    agent_names = context.perform_substitution(LaunchConfiguration("agent_names"))
+def set_up_iptables_rules(agents_to_discover: list[str]) -> None:
+    subprocess.call(["sudo", "iptables", "-F", "INPUT"])
 
+    for agent_name in agents_to_discover:
+        try:
+            ip = socket.gethostbyname(agent_name)
+            subprocess.call(
+                ["sudo", "iptables", "-A", "INPUT", "-s", ip, "-j", "ACCEPT"]
+            )
+        except socket.gaierror:
+            print(f"Could not resolve IP for agent {agent_name}.")
+
+
+def wait_for_starting_gun() -> float:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        while True:
+            try:
+                print("Trying to connect to host...")
+                sock.connect((os.environ.get("ORCHESTRATOR"), 5656))
+                print("Connected to host. Waiting for the starting gun...")
+                sock.recv(1)
+                start_time = time.time()
+                print("Starting gun received! Launching nodes!")
+                return start_time
+            except socket.error:
+                time.sleep(0.5)
+
+
+def get_bytes_received(agents_to_discover: list[str]) -> float:
+    try:
+        total_bytes = 0.0
+
+        for agent_name in agents_to_discover:
+            ip = socket.gethostbyname(agent_name)
+            cmd = "sudo iptables -xnvL INPUT | grep ' " + ip + " ' | awk '{print $2}'"
+
+            result = subprocess.run(
+                cmd,
+                shell=True,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            if result.stdout.strip():
+                total_bytes += float(result.stdout.strip())
+
+        return total_bytes
+    except subprocess.CalledProcessError:
+        pass
+
+    return 0.0
+
+
+def populate_nodes(
+    mode: str, agents_to_discover: list[str]
+) -> tuple[list[Node], list[ComposableNode]]:
     nodes: list[Node] = []
     composable_nodes: list[ComposableNode] = []
 
-    if mode == "ros2":
-        pass
-    elif mode == "sfg_ros":
+    for index in range(10):
+        composable_nodes.append(
+            ComposableNode(
+                package="demo_nodes_cpp",
+                plugin="demo_nodes_cpp::Talker",
+                namespace=local_namespace.build(
+                    RosFqnSegment.Scope, RosFqnSegment.Agent
+                ),
+                name=f"talker_{index}",
+                remappings=[("chatter", f"chatter_{index}")],
+            )
+        )
+
+    for index in range(10):
+        composable_nodes.append(
+            ComposableNode(
+                package="demo_nodes_cpp",
+                plugin="demo_nodes_cpp::Listener",
+                namespace=local_namespace.build(
+                    RosFqnSegment.Scope, RosFqnSegment.Agent
+                ),
+                name=f"listener_{index}",
+                remappings=[("chatter", f"chatter_{index}")],
+            )
+        )
+
+    if mode == "sfg_ros":
         agent_launch_description_entities = (
             sfg_utils.launch_utils.get_launch_description_entities(
                 "sfg_agent", "agent.launch.py"
             )
         )
 
-        agent_discoverer_node = ComposableNode(
-            package="sfg_agent",
-            plugin="sfg_agent::AgentDiscoverer",
-            namespace=local_namespace.build(RosFqnSegment.Scope, RosFqnSegment.Agent),
-            name="agent_discoverer",
-            parameters=[
-                PathJoinSubstitution(
-                    [
-                        FindPackageShare(package_name),
-                        "config",
-                        "agent_discoverer.yaml",
-                    ]
-                ),
-            ],
-        )
-
         nodes.extend(agent_launch_description_entities.nodes)
         composable_nodes.extend(agent_launch_description_entities.composable_nodes)
-        composable_nodes.append(agent_discoverer_node)
-    else:
-        raise ValueError(f"Invalid mode: {mode}")
-
-    for node_index in range(10):
-        talker = ComposableNode(
-            package="demo_nodes_cpp",
-            plugin="demo_nodes_cpp::Talker",
-            namespace=local_namespace.build(RosFqnSegment.Scope, RosFqnSegment.Agent),
-            name=f"talker_{node_index}",
-            remappings=[("chatter", f"chatter_{node_index}")],
+        composable_nodes.append(
+            ComposableNode(
+                package="sfg_agent",
+                plugin="sfg_agent::AgentDiscoverer",
+                namespace=local_namespace.build(
+                    RosFqnSegment.Scope, RosFqnSegment.Agent
+                ),
+                name="agent_discoverer",
+                parameters=[
+                    PathJoinSubstitution(
+                        [
+                            FindPackageShare(package_name),
+                            "config",
+                            "agent_discoverer.yaml",
+                        ]
+                    ),
+                ],
+            )
         )
-        composable_nodes.append(talker)
 
-    for node_index in range(10):
-        listener = ComposableNode(
-            package="demo_nodes_cpp",
-            plugin="demo_nodes_cpp::Listener",
+    composable_nodes.append(
+        ComposableNode(
+            package="sfg_ros_evaluation",
+            plugin=f"{package_name}::SystemDynamicsAndDiscovery",
             namespace=local_namespace.build(RosFqnSegment.Scope, RosFqnSegment.Agent),
-            name=f"listener_{node_index}",
-            remappings=[("chatter", f"chatter_{node_index}")],
+            name="system_dynamics_and_discovery",
+            parameters=[
+                {
+                    "mode": mode,
+                    "agents_to_discover": agents_to_discover,
+                    "start_time": wait_for_starting_gun(),
+                    "start_bytes_received": get_bytes_received(agents_to_discover),
+                }
+            ],
         )
-        composable_nodes.append(listener)
-
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
-    while True:
-        try:
-            print("Trying to connect to host...")
-            s.connect((os.environ.get("ORCHESTRATOR"), 5656))
-            print("Connected to host. Waiting for the starting gun...")
-            s.recv(1)
-            start_time = time.time()
-            print("Starting gun received! Launching nodes!")
-            break
-        except socket.error:
-            time.sleep(0.5)
-
-    system_dynamics_and_discovery_node = ComposableNode(
-        package="sfg_ros_evaluation",
-        plugin=f"{package_name}::SystemDynamicsAndDiscovery",
-        namespace=local_namespace.build(RosFqnSegment.Scope, RosFqnSegment.Agent),
-        name="system_dynamics_and_discovery",
-        parameters=[
-            {
-                "mode": mode,
-                "agents_to_discover": agent_names.split(","),
-                "start_time": start_time,
-            }
-        ],
     )
-    composable_nodes.append(system_dynamics_and_discovery_node)
+
+    return nodes, composable_nodes
+
+
+def launch_setup(context: LaunchContext) -> list[LaunchDescriptionEntity] | None:
+    mode = context.perform_substitution(LaunchConfiguration("mode"))
+    agents_to_discover = context.perform_substitution(
+        LaunchConfiguration("agents_to_discover")
+    ).split(",")
+    set_up_iptables_rules(agents_to_discover)
+    nodes, composable_nodes = populate_nodes(mode, agents_to_discover)
 
     return [
         *nodes,
@@ -137,7 +191,7 @@ def generate_launch_description() -> LaunchDescription:
                 "mode",
                 choices=["sfg_ros", "ros2"],
             ),
-            DeclareLaunchArgument("agent_names"),
+            DeclareLaunchArgument("agents_to_discover"),
             *agent_launch_description_entities.launch_arguments,
             OpaqueFunction(function=launch_setup),
         ]
