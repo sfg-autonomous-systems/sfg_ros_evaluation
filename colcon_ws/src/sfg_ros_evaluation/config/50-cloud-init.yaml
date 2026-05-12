@@ -1,0 +1,29 @@
+network:
+  version: 2
+  renderer: NetworkManager
+  ethernets:
+    eth0:
+      dhcp4: no
+      addresses:
+        - 192.168.10.21/24
+      # No default route - only for local cluster traffic
+      # Routes to 192.168.10.0/24 will automatically use this interface
+  wifis:
+    wlan0:
+      dhcp4: true
+      dhcp4-overrides:
+        route-metric: 100
+      access-points:
+        "SFG-5G-Guest":
+          auth:
+            key-management: eap
+            method: peap
+            identity: "pi-cluster"
+            password: "4ODgoyojcF5iOkLSbWDTly3C1XygBuDq"
+            phase2-auth: mschapv2
+      # WiFi will be the default route for Internet traffic (handled by DHCP)
+      nameservers:
+        addresses:
+          - 192.168.50.1
+          - 8.8.8.8
+          - 8.8.4.4

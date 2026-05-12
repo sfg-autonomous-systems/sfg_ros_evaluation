@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>sfg_ros_evaluation</name>
+  <version>0.0.0</version>
+  <description>Contains the code used to generate the evaluation results for the SFG ROS paper.</description>
+  <maintainer email="constantin.blessing@hs-esslingen.de">Constantin Blessing</maintainer>
+  <license>MIT</license>
+
+  <depend>image_transport</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>sfg_agent_msgs</depend>
+  <depend>sfg_utils</depend>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+
+  <exec_depend>python3-fabric</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-pandas</exec_depend>
+  <exec_depend>python3-psutil</exec_depend>
+  <exec_depend>python3-rospkg-modules</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

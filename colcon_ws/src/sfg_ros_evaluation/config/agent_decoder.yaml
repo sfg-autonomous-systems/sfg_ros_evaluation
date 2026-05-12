@@ -1,0 +1,4 @@
+/**:
+  ros__parameters:
+    camera_decoder_parameters:
+      in.ffmpeg.decoders.h264: h264

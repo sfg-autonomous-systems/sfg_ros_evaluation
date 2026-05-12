@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+import argparse
+
+import numpy as np
+import pandas as pd
+
+
+def get_latex(varname: str, df: pd.DataFrame, metric: str) -> str:
+    data = " \\\\\n    ".join(
+        f"{x} {y} {err}"
+        for x, y, err in zip(
+            df["number_of_local_subscribers"],
+            df[f"{metric}_mean"],
+            df[f"{metric}_stdev"],
+        )
+    )
+    return f"\\pgfplotstableread[row sep=crcr]{{\n    x y err \\\\\n    {data} \\\\\n}}\\{varname}\n"
+
+
+def get_slope(df: pd.DataFrame, metric: str) -> float:
+    return np.polyfit(df["number_of_local_subscribers"], df[f"{metric}_mean"], 1)[0]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--filepath", required=True, type=str)
+    args = parser.parse_args()
+
+    df = pd.read_csv(args.filepath)
+
+    sfg_ros = df[df["mode"] == "sfg_ros"]
+    ros2 = df[df["mode"] == "ros2"]
+
+    sfg_cpu_slope = get_slope(sfg_ros, "cpu")
+    ros_cpu_slope = get_slope(ros2, "cpu")
+
+    print(f"ROS CPU utilization per subscriber: {ros_cpu_slope:.2f}%")
+    print(f"SFG-ROS CPU utilization per subscriber: {sfg_cpu_slope:.2f}%")
+    print(
+        f"Percentage reduction in CPU utilization: {(1 - sfg_cpu_slope / ros_cpu_slope) * 100:.2f}%\n"
+    )
+
+    latex_exports = [
+        ("dataSfgRosCpu", sfg_ros, "cpu"),
+        ("dataSfgRosNet", sfg_ros, "network"),
+        ("dataRosCpu", ros2, "cpu"),
+        ("dataRosNet", ros2, "network"),
+    ]
+
+    for varname, data, metric in latex_exports:
+        print(get_latex(varname, data, metric))
+
+
+if __name__ == "__main__":
+    main()
