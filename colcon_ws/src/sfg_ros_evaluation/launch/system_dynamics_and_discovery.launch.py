@@ -63,26 +63,24 @@ def launch_setup(
         raise ValueError(f"Invalid mode: {mode}")
 
     for node_index in range(10):
-        node = Node(
+        talker = ComposableNode(
             package="demo_nodes_cpp",
-            executable="talker",
+            plugin="demo_nodes_cpp::Talker",
             namespace=local_namespace.build(RosFqnSegment.Scope, RosFqnSegment.Agent),
             name=f"talker_{node_index}",
-            output="screen",
             remappings=[("chatter", f"chatter_{node_index}")],
         )
-        nodes.append(node)
+        composable_nodes.append(talker)
 
     for node_index in range(10):
-        node = Node(
+        listener = ComposableNode(
             package="demo_nodes_cpp",
-            executable="listener",
+            plugin="demo_nodes_cpp::Listener",
             namespace=local_namespace.build(RosFqnSegment.Scope, RosFqnSegment.Agent),
             name=f"listener_{node_index}",
-            output="screen",
             remappings=[("chatter", f"chatter_{node_index}")],
         )
-        nodes.append(node)
+        composable_nodes.append(listener)
 
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
