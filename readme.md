@@ -37,7 +37,7 @@ export PASSWORD=...
 ros2 run sfg_ros_evaluation system_dynamics_and_discovery_benchmark \
     --orchestrator $(hostname) \
     --agent_names rpi-bc-node-1 rpi-bc-node-2 ... \
-    --agent_compose_filepath "/home/${USER}/sfg_test/.devcontainer_user/compose.user.yaml" \
+    --agent_compose_filepath "/home/${USER}/sfg_ros_evaluation/.devcontainer_user/compose.user.yaml" \
     --agent_user ${USER} \
     --agent_password ${PASSWORD} \
     --agent_results_filepath "/tmp/results.csv"

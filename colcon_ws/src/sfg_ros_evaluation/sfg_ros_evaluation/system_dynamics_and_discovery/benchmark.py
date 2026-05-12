@@ -82,10 +82,10 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
             f"rm -f {config.agent_results_filepath} && touch {config.agent_results_filepath}",
             hide=True,
         )
-        # connection.run(
-        #     "docker container stop sfg_agent_devcontainer sfg_cross_domain_router || true",
-        #     hide=True,
-        # )
+        connection.run(
+            "docker container stop sfg_agent_devcontainer sfg_cross_domain_router || true",
+            hide=True,
+        )
         print(f"[{agent_name}] Starting agent devcontainer...")
 
         environment_variables = [
@@ -111,9 +111,7 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
             " sfg_agent_devcontainer "
             f"bash -c '{container_cmd}'"
         )
-        print(agent_cmd)
-        exit(0)
-        # connection.run(agent_cmd, hide=True)
+        connection.run(agent_cmd, hide=True)
 
         if config.mode == "sfg_ros":
             print(f"[{agent_name}] Starting cross domain router...")
@@ -172,7 +170,15 @@ def collect_data_and_stop(
         user=config.agent_user,
         connect_kwargs={"password": config.agent_password},
     ) as connection:
-        connection.run("docker wait sfg_agent_devcontainer", hide=True)
+        print(f"[{agent_name}] Waiting for results to be written...")
+
+        while not connection.run(
+            f"test -s {config.agent_results_filepath}", hide=True, warn=True
+        ).ok:
+            time.sleep(1.0)
+
+        print(f"[{agent_name}] Results file detected. Stopping containers...")
+        connection.run("docker stop sfg_agent_devcontainer || true", hide=True)
 
         if config.mode == "sfg_ros":
             connection.run(

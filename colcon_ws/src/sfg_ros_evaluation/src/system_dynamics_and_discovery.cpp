@@ -160,6 +160,5 @@ namespace sfg_ros_evaluation
             output_file << elapsed_time << std::endl;
             output_file.close();
         }
-        rclcpp::shutdown();
     }
 }
