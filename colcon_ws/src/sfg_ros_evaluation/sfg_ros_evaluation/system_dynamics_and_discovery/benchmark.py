@@ -5,6 +5,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas
 from fabric import Connection
@@ -13,6 +14,7 @@ from fabric import Connection
 @dataclass
 class BenchmarkConfig:
     orchestrator: str
+    orchestrator_results_filepath: str
     agent_names: list[str]
     agent_compose_filepath: str
     agent_user: str
@@ -21,56 +23,59 @@ class BenchmarkConfig:
 
     time_between_samples: float
     number_of_samples: int
+    starting_sample: int
 
     mode: str
     number_of_agents: int
 
 
-def run_benchmark(config: BenchmarkConfig) -> pandas.DataFrame | None:
-    print(config)
-    results: list[pandas.DataFrame] = []
+def run_benchmark(config: BenchmarkConfig) -> None:
+    print("\nRunning benchmark with configuration:")
 
-    while len(results) < config.number_of_samples:
+    for attr, value in config.__dict__.items():
+        print(f"  - {attr}: {value}")
+
+    current_sample = config.starting_sample
+
+    while current_sample < config.number_of_samples:
+        print(f"\nSample {current_sample + 1}/{config.number_of_samples}")
+
         try:
-            print("Deploying Docker containers across cluster...")
-            with ThreadPoolExecutor(max_workers=config.number_of_agents) as executor:
-                futures = [
-                    executor.submit(start_agent, config, agent_name)
-                    for agent_name in config.agent_names[: config.number_of_agents]
-                ]
-                for future in as_completed(futures):
-                    future.result()
-
+            start_agents(config)
             sync_agents(config)
-            print("Waiting for tests to complete and collecting data...")
+            result = collect_data_and_stop_agents(config)
 
-            with ThreadPoolExecutor(max_workers=config.number_of_agents) as executor:
-                futures = [
-                    executor.submit(collect_data_and_stop, config, agent_name)
-                    for agent_name in config.agent_names[: config.number_of_agents]
-                ]
-
-                result = pandas.concat(
-                    [
-                        future.result()
-                        for future in as_completed(futures)
-                        if future.result() is not None
-                    ]
+            if len(result) == config.number_of_agents:
+                print("  [+] Successfully collected data from all agents!")
+                result["mode"] = config.mode
+                result["number_of_agents"] = config.number_of_agents
+                result["sample_index"] = current_sample
+                result.to_csv(
+                    config.orchestrator_results_filepath,
+                    mode="a",
+                    header=not Path(config.orchestrator_results_filepath).exists(),
+                    index=False,
                 )
-
-                if len(result) == config.number_of_agents:
-                    print(" [+] Successfully collected data from all agents!")
-                    print(result)
-                    results.append(result)
-                else:
-                    print("Some agents failed to provide data.")
-
+                current_sample += 1
+            else:
+                print("  Some agents failed to provide data. Trying again...")
         except Exception as exception:
-            print(f"\nExecution failed: {exception}")
+            print(f"  Execution failed: {exception}")
 
         time.sleep(config.time_between_samples)
 
-    return pandas.concat(results) if len(results) > 0 else None
+
+def start_agents(config: BenchmarkConfig) -> None:
+    """Connects to all agents and launches their specific Docker containers."""
+    print("  Deploying Docker containers across cluster...")
+
+    with ThreadPoolExecutor(max_workers=config.number_of_agents) as executor:
+        futures = [
+            executor.submit(start_agent, config, agent_name)
+            for agent_name in config.agent_names[: config.number_of_agents]
+        ]
+        for future in as_completed(futures):
+            future.result()
 
 
 def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
@@ -82,7 +87,7 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
         user=config.agent_user,
         connect_kwargs={"password": config.agent_password},
     ) as connection:
-        print(f"[{agent_name}] Cleaning up old containers and files...")
+        print(f"  [{agent_name}] Cleaning up old containers and files...")
         connection.run(
             f"rm -f {config.agent_results_filepath} && touch {config.agent_results_filepath}",
             hide=True,
@@ -91,7 +96,7 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
             "docker container stop sfg_agent_devcontainer sfg_cross_domain_router || true",
             hide=True,
         )
-        print(f"[{agent_name}] Starting agent devcontainer...")
+        print(f"  [{agent_name}] Starting agent devcontainer...")
 
         environment_variables = [
             f"-e ORCHESTRATOR={config.orchestrator}",
@@ -125,7 +130,7 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
         connection.run(agent_cmd, hide=True)
 
         if config.mode == "sfg_ros":
-            print(f"[{agent_name}] Starting cross domain router...")
+            print(f"  [{agent_name}] Starting cross domain router...")
             router_cmd = (
                 f"COMPOSE_IGNORE_ORPHANS=True docker compose -f {config.agent_compose_filepath} run "
                 "-d "
@@ -144,7 +149,7 @@ def sync_agents(config: BenchmarkConfig) -> None:
     server.listen(config.number_of_agents)
     server.settimeout(60)
 
-    print(f"Waiting for {config.number_of_agents} agents to connect...")
+    print(f"  Waiting for {config.number_of_agents} agents to connect...")
     clients: list[socket.socket] = []
 
     try:
@@ -152,16 +157,17 @@ def sync_agents(config: BenchmarkConfig) -> None:
             connection, address = server.accept()
             clients.append(connection)
             print(
-                f"Agent connected from {address[0]}! ({len(clients)}/{config.number_of_agents})"
+                f"  Agent connected from {address[0]}! ({len(clients)}/{config.number_of_agents})"
             )
 
-        print("All agents ready. Firing starting gun in 3 seconds...")
-        time.sleep(3)
+        delay = 5
+        print(f"  All agents ready. Firing starting gun in {delay} seconds...")
+        time.sleep(delay)
 
         for client in clients:
             client.send(b"GO")
     except socket.timeout:
-        print("[-] Timeout waiting for all agents to connect!")
+        print("  [-] Timeout waiting for all agents to connect!")
         raise
     finally:
         for client in clients:
@@ -170,7 +176,26 @@ def sync_agents(config: BenchmarkConfig) -> None:
         server.close()
 
 
-def collect_data_and_stop(
+def collect_data_and_stop_agents(config: BenchmarkConfig) -> pandas.DataFrame:
+    """Waits for the run to finish, grabs the data, and ensures containers are stopped."""
+    print("  Waiting for results to be written and stopping agents...")
+
+    with ThreadPoolExecutor(max_workers=config.number_of_agents) as executor:
+        futures = [
+            executor.submit(collect_data_and_stop_agent, config, agent_name)
+            for agent_name in config.agent_names[: config.number_of_agents]
+        ]
+
+        return pandas.concat(
+            [
+                future.result()
+                for future in as_completed(futures)
+                if future.result() is not None
+            ]
+        )
+
+
+def collect_data_and_stop_agent(
     config: BenchmarkConfig,
     agent_name: str,
 ) -> pandas.DataFrame | None:
@@ -181,14 +206,14 @@ def collect_data_and_stop(
         user=config.agent_user,
         connect_kwargs={"password": config.agent_password},
     ) as connection:
-        print(f"[{agent_name}] Waiting for results to be written...")
+        print(f"  [{agent_name}] Waiting for results to be written...")
 
         while not connection.run(
             f"test -s {config.agent_results_filepath}", hide=True, warn=True
         ).ok:
             time.sleep(1.0)
 
-        print(f"[{agent_name}] Results file detected. Stopping containers...")
+        print(f"  [{agent_name}] Results file detected. Stopping containers...")
         connection.run("docker stop sfg_agent_devcontainer || true", hide=True)
 
         if config.mode == "sfg_ros":
@@ -201,10 +226,10 @@ def collect_data_and_stop(
                 connection.get(f"{config.agent_results_filepath}", file.name)
                 result = pandas.read_csv(file.name)
                 result["agent_name"] = agent_name
-                print(f" [+] Success: Data retrieved from {agent_name}")
+                print(f"  [+] Success: Data retrieved from {agent_name}")
                 return result
             except Exception as exception:
-                print(f" [-] Failed to retrieve data from {agent_name}: {exception}")
+                print(f"  [-] Failed to retrieve data from {agent_name}: {exception}")
 
     return None
 
@@ -212,6 +237,7 @@ def collect_data_and_stop(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--orchestrator", type=str, required=True)
+    parser.add_argument("--orchestrator_results_filepath", type=str, default="")
     parser.add_argument("--agent_names", nargs="+", required=True)
     parser.add_argument("--agent_compose_filepath", type=str, required=True)
     parser.add_argument("--agent_user", type=str, required=True)
@@ -221,13 +247,39 @@ def main() -> None:
     parser.add_argument("--number_of_samples", default=120, type=int)
     args = parser.parse_args()
 
+    if not args.orchestrator_results_filepath:
+        args.orchestrator_results_filepath = f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_system_dynamics_and_discovery_results.csv"
+
     total_number_of_agents = len(args.agent_names)
-    results: list[pandas.DataFrame] = []
+    results: pandas.DataFrame = (
+        pandas.read_csv(args.orchestrator_results_filepath)
+        if Path(args.orchestrator_results_filepath).exists()
+        else pandas.DataFrame()
+    )
 
     for mode in ["sfg_ros", "ros2"]:
         for number_of_agents in range(2, total_number_of_agents + 1):
+            if (
+                not results.empty
+                and "mode" in results.columns
+                and "number_of_agents" in results.columns
+            ):
+                mask = (results["mode"] == mode) & (
+                    results["number_of_agents"] == number_of_agents
+                )
+                starting_sample = results[mask]["sample_index"].nunique()
+            else:
+                starting_sample = 0
+
+            if starting_sample >= args.number_of_samples:
+                print(
+                    f"Skipping mode '{mode}' with {number_of_agents} agents (already collected {starting_sample} samples)."
+                )
+                continue
+
             config = BenchmarkConfig(
                 orchestrator=args.orchestrator,
+                orchestrator_results_filepath=args.orchestrator_results_filepath,
                 agent_names=args.agent_names,
                 agent_compose_filepath=args.agent_compose_filepath,
                 agent_user=args.agent_user,
@@ -237,19 +289,10 @@ def main() -> None:
                 number_of_samples=args.number_of_samples,
                 mode=mode,
                 number_of_agents=number_of_agents,
+                starting_sample=starting_sample,
             )
 
-            result = run_benchmark(config)
-
-            if result is not None:
-                result["mode"] = config.mode
-                result["number_of_agents"] = config.number_of_agents
-                results.append(result)
-
-    if len(results) > 0:
-        csv_filename = f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_system_dynamics_and_discovery_results.csv"
-        pandas.concat(results).to_csv(csv_filename, index=False)
-        print(f"Results saved to {csv_filename}.")
+            run_benchmark(config)
 
 
 if __name__ == "__main__":
