@@ -16,7 +16,7 @@ namespace sfg_ros_evaluation
         // Declare and retrieve ROS parameters.
         m_mode = declare_parameter("mode", "ros2");
         auto agents_to_discover = declare_parameter("agents_to_discover", std::vector<std::string>());
-        m_agents_to_discover = std::set<std::string>(agents_to_discover.begin(), agents_to_discover.end());
+        m_agents_to_discover = std::set(agents_to_discover.begin(), agents_to_discover.end());
         m_start_time = declare_parameter("start_time", 0.0);
         m_start_bytes_received = declare_parameter("start_bytes_received", 0);
 

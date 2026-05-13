@@ -50,9 +50,9 @@ def wait_for_starting_gun() -> float:
                 time.sleep(0.5)
 
 
-def get_bytes_received(agents_to_discover: list[str]) -> float:
+def get_bytes_received(agents_to_discover: list[str]) -> int:
     try:
-        total_bytes = 0.0
+        total_bytes = 0
 
         for agent_name in agents_to_discover:
             ip = socket.gethostbyname(agent_name)
@@ -67,13 +67,13 @@ def get_bytes_received(agents_to_discover: list[str]) -> float:
             )
 
             if result.stdout.strip():
-                total_bytes += float(result.stdout.strip())
+                total_bytes += int(result.stdout.strip())
 
         return total_bytes
     except subprocess.CalledProcessError:
         pass
 
-    return 0.0
+    return 0
 
 
 def populate_nodes(

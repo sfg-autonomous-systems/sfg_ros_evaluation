@@ -33,7 +33,7 @@ class BenchmarkConfig:
     number_of_local_subscribers: int
 
 
-def get_bytes_received_from(interface: str, ip: str) -> float:
+def get_bytes_received_from(interface: str, ip: str) -> int:
     try:
         output = subprocess.check_output(
             ["sudo", "iptables", "-xnvL", "INPUT"], text=True
@@ -44,11 +44,11 @@ def get_bytes_received_from(interface: str, ip: str) -> float:
                 parts = line.split()
 
                 if len(parts) >= 2:
-                    return float(parts[1])
+                    return int(parts[1])
     except subprocess.CalledProcessError:
         pass
 
-    return 0.0
+    return 0
 
 
 def run_benchmark(config: BenchmarkConfig):
