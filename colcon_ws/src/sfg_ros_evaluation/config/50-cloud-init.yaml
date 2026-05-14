@@ -6,7 +6,8 @@ network:
       dhcp4: no
       addresses:
         - 192.168.10.21/24
-      activation-mode: off
+      # No default route - only for local cluster traffic
+      # Routes to 192.168.10.0/24 will automatically use this interface
   wifis:
     wlan0:
       dhcp4: true
