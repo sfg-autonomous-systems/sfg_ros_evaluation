@@ -6,8 +6,7 @@ network:
       dhcp4: no
       addresses:
         - 192.168.10.21/24
-      # No default route - only for local cluster traffic
-      # Routes to 192.168.10.0/24 will automatically use this interface
+      activation-mode: off
   wifis:
     wlan0:
       dhcp4: true
@@ -23,6 +22,7 @@ network:
             phase2-auth: mschapv2
       # WiFi will be the default route for Internet traffic (handled by DHCP)
       nameservers:
+        search: [sfg-domain]
         addresses:
           - 192.168.50.1
           - 8.8.8.8
