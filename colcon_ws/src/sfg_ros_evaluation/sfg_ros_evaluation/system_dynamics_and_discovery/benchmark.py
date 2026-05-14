@@ -43,7 +43,8 @@ def run_benchmark(config: BenchmarkConfig) -> None:
         try:
             start_agents(config)
             sync_agents(config)
-            result = collect_data_and_stop_agents(config)
+            result = collect_data_from_agents(config)
+            stop_agents(config)
 
             if len(result) == config.number_of_agents:
                 print("  [+] Successfully collected data from all agents!")
@@ -176,13 +177,11 @@ def sync_agents(config: BenchmarkConfig) -> None:
         server.close()
 
 
-def collect_data_and_stop_agents(config: BenchmarkConfig) -> pandas.DataFrame:
-    """Waits for the run to finish, grabs the data, and ensures containers are stopped."""
-    print("  Waiting for results to be written and stopping agents...")
-
+def collect_data_from_agents(config: BenchmarkConfig) -> pandas.DataFrame:
+    """Connects to all agents and retrieves their results files once they are ready."""
     with ThreadPoolExecutor(max_workers=config.number_of_agents) as executor:
         futures = [
-            executor.submit(collect_data_and_stop_agent, config, agent_name)
+            executor.submit(collect_data_from_agent, config, agent_name)
             for agent_name in config.agent_names[: config.number_of_agents]
         ]
 
@@ -195,12 +194,10 @@ def collect_data_and_stop_agents(config: BenchmarkConfig) -> pandas.DataFrame:
         )
 
 
-def collect_data_and_stop_agent(
-    config: BenchmarkConfig,
-    agent_name: str,
+def collect_data_from_agent(
+    config: BenchmarkConfig, agent_name: str
 ) -> pandas.DataFrame | None:
-    """Waits for the run to finish, grabs the data, and ensures containers are stopped."""
-
+    """Connects to a single agent, waits for its results file to be ready, and retrieves it."""
     with Connection(
         host=agent_name,
         user=config.agent_user,
@@ -213,13 +210,7 @@ def collect_data_and_stop_agent(
         ).ok:
             time.sleep(1.0)
 
-        print(f"  [{agent_name}] Results file detected. Stopping containers...")
-        connection.run("docker stop sfg_agent_devcontainer || true", hide=True)
-
-        if config.mode == "sfg_ros":
-            connection.run(
-                "docker container stop sfg_cross_domain_router || true", hide=True
-            )
+        print(f"  [{agent_name}] Results file detected.")
 
         with tempfile.NamedTemporaryFile() as file:
             try:
@@ -232,6 +223,34 @@ def collect_data_and_stop_agent(
                 print(f"  [-] Failed to retrieve data from {agent_name}: {exception}")
 
     return None
+
+
+def stop_agents(config: BenchmarkConfig) -> None:
+    """Connects to all agents and stops their specific Docker containers."""
+    with ThreadPoolExecutor(max_workers=config.number_of_agents) as executor:
+        futures = [
+            executor.submit(stop_agent, config, agent_name)
+            for agent_name in config.agent_names[: config.number_of_agents]
+        ]
+
+        for future in as_completed(futures):
+            future.result()
+
+
+def stop_agent(config: BenchmarkConfig, agent_name: str) -> None:
+    """Connects to a single agent and stops its specific Docker container."""
+    with Connection(
+        host=agent_name,
+        user=config.agent_user,
+        connect_kwargs={"password": config.agent_password},
+    ) as connection:
+        print(f"  [{agent_name}] Stopping agent...")
+        connection.run("docker stop sfg_agent_devcontainer || true", hide=True)
+
+        if config.mode == "sfg_ros":
+            connection.run(
+                "docker container stop sfg_cross_domain_router || true", hide=True
+            )
 
 
 def main() -> None:
@@ -257,8 +276,8 @@ def main() -> None:
         else pandas.DataFrame()
     )
 
-    for mode in ["sfg_ros", "ros2"]:
-        for number_of_agents in range(2, total_number_of_agents + 1):
+    for number_of_agents in range(2, total_number_of_agents + 1):
+        for mode in ["sfg_ros", "ros2"]:
             if (
                 not results.empty
                 and "mode" in results.columns

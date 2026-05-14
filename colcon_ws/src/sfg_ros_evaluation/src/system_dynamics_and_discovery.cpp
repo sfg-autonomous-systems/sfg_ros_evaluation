@@ -148,6 +148,11 @@ namespace sfg_ros_evaluation
 
     void SystemDynamicsAndDiscovery::on_all_agents_discovered()
     {
+        if (m_done)
+        {
+            return;
+        }
+
         RCLCPP_INFO(get_logger(), "All agents discovered!");
         auto elapsed_time = rclcpp::Clock(RCL_SYSTEM_TIME).now().seconds() - m_start_time;
         std::uint64_t bytes_received = 0;
@@ -199,5 +204,9 @@ namespace sfg_ros_evaluation
             output_file << elapsed_time << "," << bytes_received - m_start_bytes_received << std::endl;
             output_file.close();
         }
+
+        m_agent_discovery_event_subscriber.reset();
+        m_get_discovered_agents_client.reset();
+        m_done = true;
     }
 }
