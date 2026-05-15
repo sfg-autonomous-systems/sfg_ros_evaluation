@@ -89,6 +89,11 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
         connect_kwargs={"password": config.agent_password},
     ) as connection:
         print(f"  [{agent_name}] Cleaning up old containers and files...")
+        connection.sudo(
+            "nmcli device disconnect eth0 || true",
+            password=config.agent_password,
+            hide=True,
+        )
         connection.run(
             f"rm -f {config.agent_results_filepath} && touch {config.agent_results_filepath}",
             hide=True,
