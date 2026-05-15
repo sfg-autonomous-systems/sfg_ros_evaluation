@@ -26,5 +26,3 @@ network:
         search: [sfg-domain]
         addresses:
           - 192.168.50.1
-          - 8.8.8.8
-          - 8.8.4.4
