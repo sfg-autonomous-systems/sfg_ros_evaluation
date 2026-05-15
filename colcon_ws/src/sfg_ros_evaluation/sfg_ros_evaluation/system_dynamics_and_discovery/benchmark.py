@@ -267,7 +267,7 @@ def main() -> None:
     parser.add_argument("--agent_user", type=str, required=True)
     parser.add_argument("--agent_password", type=str, required=True)
     parser.add_argument("--agent_results_filepath", type=str, required=True)
-    parser.add_argument("--time_between_samples", default=60.0, type=float)
+    parser.add_argument("--time_between_samples", default=30.0, type=float)
     parser.add_argument("--number_of_samples", default=120, type=int)
     args = parser.parse_args()
 
