@@ -43,7 +43,7 @@ def set_up_iptables_rules(agents_to_discover: list[str]) -> None:
                     "sudo",
                     "iptables",
                     "-w",
-                    "wA",
+                    "-A",
                     "SFG_ROS_BENCHMARK",
                     "-s",
                     ip,
