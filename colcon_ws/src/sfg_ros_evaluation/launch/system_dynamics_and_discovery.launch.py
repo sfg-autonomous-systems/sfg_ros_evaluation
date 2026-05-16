@@ -23,13 +23,33 @@ global_namespace = RosFqnBuilder().scope(Scope.Global).agent()
 
 
 def set_up_iptables_rules(agents_to_discover: list[str]) -> None:
-    subprocess.call(["sudo", "iptables", "-F", "INPUT"])
+    # Create a custom chain if it doesn't exist, flush it if it does.
+    subprocess.call(
+        "sudo iptables -w -N SFG_ROS_BENCHMARK || sudo iptables -w -F SFG_ROS_BENCHMARK",
+        shell=True,
+    )
+
+    # Ensure our custom chain is evaluated by the INPUT chain.
+    subprocess.call(
+        "sudo iptables -w -C INPUT -j SFG_ROS_BENCHMARK || sudo iptables -w -I INPUT -j SFG_ROS_BENCHMARK",
+        shell=True,
+    )
 
     for agent_name in agents_to_discover:
         try:
             ip = socket.gethostbyname(agent_name)
             subprocess.call(
-                ["sudo", "iptables", "-A", "INPUT", "-s", ip, "-j", "ACCEPT"]
+                [
+                    "sudo",
+                    "iptables",
+                    "-w",
+                    "wA",
+                    "SFG_ROS_BENCHMARK",
+                    "-s",
+                    ip,
+                    "-j",
+                    "ACCEPT",
+                ]
             )
         except socket.gaierror:
             print(f"Could not resolve IP for agent {agent_name}.")
@@ -56,7 +76,11 @@ def get_bytes_received(agents_to_discover: list[str]) -> int:
 
         for agent_name in agents_to_discover:
             ip = socket.gethostbyname(agent_name)
-            cmd = "sudo iptables -xnvL INPUT | grep ' " + ip + " ' | awk '{print $2}'"
+            cmd = (
+                "sudo iptables -w -xnvL SFG_ROS_BENCHMARK | grep ' "
+                + ip
+                + " ' | awk '{print $2}'"
+            )
 
             result = subprocess.run(
                 cmd,

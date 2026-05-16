@@ -99,7 +99,12 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
             hide=True,
         )
         connection.run(
-            "docker container stop sfg_agent_devcontainer sfg_cross_domain_router || true",
+            f"COMPOSE_IGNORE_ORPHANS=True docker compose -f {config.agent_compose_filepath} down",
+            hide=True,
+        )
+        connection.sudo(
+            "rm -f /dev/shm/fastrtps_* /dev/shm/sem.fastrtps_* || true",
+            password=config.agent_password,
             hide=True,
         )
         print(f"  [{agent_name}] Starting agent devcontainer...")
@@ -123,7 +128,7 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
             " source /opt/ros/${ROS_DISTRO}/setup.bash && "
             " cd ${REPOSITORY_DIRECTORY}/colcon_ws && "
             " source install/setup.bash && "
-            f"ros2 launch sfg_ros_evaluation system_dynamics_and_discovery.launch.py mode:={config.mode} agents_to_discover:={','.join(agents_to_discover)}"
+            f"exec ros2 launch sfg_ros_evaluation system_dynamics_and_discovery.launch.py mode:={config.mode} agents_to_discover:={','.join(agents_to_discover)}"
         )
 
         agent_cmd = (
@@ -166,7 +171,7 @@ def sync_agents(config: BenchmarkConfig) -> None:
                 f"  Agent connected from {address[0]}! ({len(clients)}/{config.number_of_agents})"
             )
 
-        delay = 5
+        delay = 1
         print(f"  All agents ready. Firing starting gun in {delay} seconds...")
         time.sleep(delay)
 
@@ -250,12 +255,14 @@ def stop_agent(config: BenchmarkConfig, agent_name: str) -> None:
         connect_kwargs={"password": config.agent_password},
     ) as connection:
         print(f"  [{agent_name}] Stopping agent...")
-        connection.run("docker stop sfg_agent_devcontainer || true", hide=True)
-
-        if config.mode == "sfg_ros":
-            connection.run(
-                "docker container stop sfg_cross_domain_router || true", hide=True
-            )
+        connection.run(
+            f"COMPOSE_IGNORE_ORPHANS=True docker compose -f {config.agent_compose_filepath} down",
+            hide=True,
+        )
+        connection.run(
+            "docker container stop sfg_agent_devcontainer sfg_cross_domain_router || true",
+            hide=True,
+        )
 
 
 def main() -> None:
@@ -267,7 +274,7 @@ def main() -> None:
     parser.add_argument("--agent_user", type=str, required=True)
     parser.add_argument("--agent_password", type=str, required=True)
     parser.add_argument("--agent_results_filepath", type=str, required=True)
-    parser.add_argument("--time_between_samples", default=30.0, type=float)
+    parser.add_argument("--time_between_samples", default=10.0, type=float)
     parser.add_argument("--number_of_samples", default=120, type=int)
     args = parser.parse_args()
 

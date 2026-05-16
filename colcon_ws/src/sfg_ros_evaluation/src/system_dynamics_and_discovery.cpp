@@ -168,7 +168,7 @@ namespace sfg_ros_evaluation
             }
 
             std::string ip = inet_ntoa(*((struct in_addr *)host->h_addr_list[0]));
-            auto cmd = "sudo iptables -xnvL INPUT | grep ' " + ip + " ' | awk '{print $2}'";
+            auto cmd = "sudo iptables -w -xnvL SFG_ROS_BENCHMARK | grep ' " + ip + " ' | awk '{print $2}'";
             auto *pipe = popen(cmd.c_str(), "r");
 
             if (!pipe)
