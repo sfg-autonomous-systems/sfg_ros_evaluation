@@ -17,7 +17,7 @@ class BenchmarkConfig:
     orchestrator_results_filepath: str
     agent_names: list[str]
     agent_compose_filepath: str
-    agent_user: str
+    agent_username: str
     agent_password: str
     agent_results_filepath: str
 
@@ -81,11 +81,9 @@ def start_agents(config: BenchmarkConfig) -> None:
 
 def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
     """Connects to a single agent and launches its specific Docker container."""
-    ros_domain_id = 0 if config.mode == "ros2" else None
-
     with Connection(
         host=agent_name,
-        user=config.agent_user,
+        user=config.agent_username,
         connect_kwargs={"password": config.agent_password},
     ) as connection:
         print(f"  [{agent_name}] Cleaning up old containers and files...")
@@ -111,16 +109,16 @@ def start_agent(config: BenchmarkConfig, agent_name: str) -> None:
 
         environment_variables = [
             f"-e ORCHESTRATOR={config.orchestrator}",
-            "-e RESULTS_FILEPATH=/results.csv",
+            " -e RESULTS_FILEPATH=/results.csv",
         ]
 
         if config.mode == "ros2":
-            environment_variables.append(f"-e ROS_DOMAIN_ID={ros_domain_id}")
+            environment_variables.append("-e ROS_DOMAIN_ID=0")
 
         agents_to_discover = [
-            agent
-            for agent in config.agent_names[: config.number_of_agents]
-            if agent != agent_name
+            agent_name
+            for agent_name in config.agent_names[: config.number_of_agents]
+            if agent_name != agent_name
         ]
 
         container_cmd = (
@@ -210,7 +208,7 @@ def collect_data_from_agent(
     """Connects to a single agent, waits for its results file to be ready, and retrieves it."""
     with Connection(
         host=agent_name,
-        user=config.agent_user,
+        user=config.agent_username,
         connect_kwargs={"password": config.agent_password},
     ) as connection:
         print(f"  [{agent_name}] Waiting for results to be written...")
@@ -251,7 +249,7 @@ def stop_agent(config: BenchmarkConfig, agent_name: str) -> None:
     """Connects to a single agent and stops its specific Docker container."""
     with Connection(
         host=agent_name,
-        user=config.agent_user,
+        user=config.agent_username,
         connect_kwargs={"password": config.agent_password},
     ) as connection:
         print(f"  [{agent_name}] Stopping agent...")
@@ -271,7 +269,7 @@ def main() -> None:
     parser.add_argument("--orchestrator_results_filepath", type=str, default="")
     parser.add_argument("--agent_names", nargs="+", required=True)
     parser.add_argument("--agent_compose_filepath", type=str, required=True)
-    parser.add_argument("--agent_user", type=str, required=True)
+    parser.add_argument("--agent_username", type=str, required=True)
     parser.add_argument("--agent_password", type=str, required=True)
     parser.add_argument("--agent_results_filepath", type=str, required=True)
     parser.add_argument("--time_between_samples", default=10.0, type=float)
@@ -313,7 +311,7 @@ def main() -> None:
                 orchestrator_results_filepath=args.orchestrator_results_filepath,
                 agent_names=args.agent_names,
                 agent_compose_filepath=args.agent_compose_filepath,
-                agent_user=args.agent_user,
+                agent_username=args.agent_username,
                 agent_password=args.agent_password,
                 agent_results_filepath=args.agent_results_filepath,
                 time_between_samples=args.time_between_samples,
