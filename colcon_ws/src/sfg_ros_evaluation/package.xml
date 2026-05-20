@@ -17,9 +17,12 @@
   <buildtool_depend>ament_cmake_python</buildtool_depend>
 
   <exec_depend>python3-fabric</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-pandas</exec_depend>
   <exec_depend>python3-psutil</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-seaborn</exec_depend>
   <exec_depend>python3-rospkg-modules</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
