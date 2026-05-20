@@ -57,6 +57,11 @@ install(PROGRAMS
   DESTINATION "lib/${PROJECT_NAME}"
   RENAME "system_dynamics_and_discovery_benchmark"
 )
+install(PROGRAMS
+  "sfg_ros_evaluation/system_dynamics_and_discovery/evaluation.py"
+  DESTINATION "lib/${PROJECT_NAME}"
+  RENAME "system_dynamics_and_discovery_evaluation"
+)
 
 # ########################################################################################################
 # Add other files/directories.                                                                           #

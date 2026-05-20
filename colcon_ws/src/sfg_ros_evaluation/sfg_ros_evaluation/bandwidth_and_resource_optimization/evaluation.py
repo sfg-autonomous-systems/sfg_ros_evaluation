@@ -5,20 +5,24 @@ import numpy
 import pandas
 
 
-def get_latex(varname: str, df: pandas.DataFrame, metric: str) -> str:
+def get_latex(varname: str, dataframe: pandas.DataFrame, metric: str) -> str:
     data = " \\\\\n    ".join(
         f"{x} {y} {err}"
         for x, y, err in zip(
-            df["number_of_local_subscribers"],
-            df[f"{metric}_mean"],
-            df[f"{metric}_stdev"],
+            dataframe["number_of_local_subscribers"],
+            dataframe[f"{metric}_mean"],
+            dataframe[f"{metric}_stdev"],
         )
     )
     return f"\\pgfplotstableread[row sep=crcr]{{\n    x y err \\\\\n    {data} \\\\\n}}\\{varname}\n"
 
 
-def get_slope(df: pandas.DataFrame, metric: str) -> float:
-    return numpy.polyfit(df["number_of_local_subscribers"], df[f"{metric}_mean"], 1)[0]
+def get_slope(dataframe: pandas.DataFrame, metric: str) -> float:
+    return numpy.polyfit(
+        dataframe["number_of_local_subscribers"],
+        dataframe[f"{metric}_mean"],
+        1,
+    )[0]
 
 
 def main() -> None:
@@ -26,10 +30,10 @@ def main() -> None:
     parser.add_argument("--filepath", required=True, type=str)
     args = parser.parse_args()
 
-    df = pandas.read_csv(args.filepath)
+    dataframe = pandas.read_csv(args.filepath)
 
-    sfg_ros = df[df["mode"] == "sfg_ros"]
-    ros2 = df[df["mode"] == "ros2"]
+    sfg_ros = dataframe[dataframe["mode"] == "sfg_ros"]
+    ros2 = dataframe[dataframe["mode"] == "ros2"]
 
     sfg_cpu_slope = get_slope(sfg_ros, "cpu")
     ros_cpu_slope = get_slope(ros2, "cpu")
