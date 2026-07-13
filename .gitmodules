@@ -1,6 +1,6 @@
 [submodule ".devcontainer"]
 	path = .devcontainer
-	url = https://gitlab.hs-esslingen.de/smart-factory-grids/autonomous-systems/agents/agent-devcontainer.git
+	url = ../../agents/agent-devcontainer
 [submodule "colcon_ws/src/sfg_agent_common"]
 	path = colcon_ws/src/sfg_agent_common
-	url = https://gitlab.hs-esslingen.de/smart-factory-grids/autonomous-systems/agents/agent-common.git
+	url = ../../agents/agent-common
