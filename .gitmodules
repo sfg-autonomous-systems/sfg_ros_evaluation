@@ -1,6 +1,6 @@
 [submodule ".devcontainer"]
 	path = .devcontainer
-	url = ../../agents/agent-devcontainer
+	url = ../sfg_agent_devcontainer.git
 [submodule "colcon_ws/src/sfg_agent_common"]
 	path = colcon_ws/src/sfg_agent_common
-	url = ../../agents/agent-common
+	url = ../sfg_agent_common.git
