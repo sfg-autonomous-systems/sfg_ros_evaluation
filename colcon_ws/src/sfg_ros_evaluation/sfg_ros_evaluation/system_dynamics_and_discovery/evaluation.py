@@ -16,7 +16,7 @@ def main() -> None:
 
     dataframe = pandas.read_csv(args.filepath)
 
-    # Convert bytes to Megabytes.
+    # Convert bytes to megabytes.
     dataframe["mb_received"] = dataframe["bytes_received"] / (1024 * 1024)
     dataframe["log10_mb_received"] = numpy.log10(dataframe["mb_received"] + 1e-3)
 
@@ -26,7 +26,7 @@ def main() -> None:
     seaborn.set_theme(style="whitegrid")
     fig, ax1 = pyplot.subplots(figsize=(12, 6))
 
-    # --- SECONDARY Y-AXIS: Megabytes Received ---
+    # Secondary y-axis: megabytes received.
     ax2 = ax1.twinx()
 
     seaborn.violinplot(
@@ -51,7 +51,7 @@ def main() -> None:
         face_color = collection.get_facecolor()
         collection.set_edgecolor(face_color)
 
-    # --- PRIMARY Y-AXIS: Discovery Time ---
+    # Primary y-axis: discovery time.
     seaborn.violinplot(
         data=dataframe,
         x="number_of_agents",
@@ -71,14 +71,11 @@ def main() -> None:
     ax1.set_ylabel("Discovery Time [s]")
     ax1.grid(
         visible=True,
-        axis="x",  # Target the x-axis specifically
+        axis="x",
         color="gray",
-        alpha=0.4,  # Keep them faint so they don't overpower the violins
+        alpha=0.4,
     )
 
-    # --- UNIFIED LEGEND ---
-
-    # 1. Extract the handles from both axes.
     legend_elements = [
         mpatches.Patch(facecolor="#FF0000", alpha=0.5, label="SFG-ROS (Time)"),
         mpatches.Patch(
@@ -108,7 +105,6 @@ def main() -> None:
     if ax2.get_legend() is not None:
         ax2.get_legend().remove()
 
-    # --- MANUAL Y-TICK ALIGNMENT ---
     ax1.set_yticks([0, 10, 20, 30, 40])
     ax1.set_ylim(0, 45)
 
@@ -133,10 +129,12 @@ def main() -> None:
                     (dataframe["number_of_agents"] == agent_count)
                     & (dataframe["mode"] == mode)
                 ][col].dropna()
+                
                 if len(subset) > 1:
                     kde = gaussian_kde(subset)
                     density = kde(y_eval)
-                    # Normalize density to mimic seaborn's density_norm="width"
+
+                    # Normalize density.
                     if density.max() > 0:
                         density /= density.max()
                 else:

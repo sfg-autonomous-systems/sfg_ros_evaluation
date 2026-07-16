@@ -88,7 +88,7 @@ def run_benchmark(config: BenchmarkConfig):
         while len(cpu_records) < config.number_of_samples:
             time.sleep(config.sample_interval)
 
-            # 1. Calculate CPU.
+            # Calculate CPU.
             total_cpu = 0.0
 
             for child in process.children(recursive=True):
@@ -103,14 +103,14 @@ def run_benchmark(config: BenchmarkConfig):
                 except psutil.NoSuchProcess:
                     del tracked_procs[pid]
 
-            # 2. Calculate network (Mbps).
+            # Calculate network (Mbps).
             current_bytes_recv = get_bytes_received_from(config.interface, config.ip)
             current_time = time.perf_counter()
             delta_time = current_time - last_time
             last_time = current_time
             delta_bytes_recv = current_bytes_recv - last_bytes_recv
             last_bytes_recv = current_bytes_recv
-            # Convert bytes/sec to Megabits/sec.
+            # Convert bytes/s to megabits/s.
             mbps = (delta_bytes_recv * 8) / 1_000_000 / delta_time
 
             if total_cpu <= 0.0 or mbps < 0.0:
