@@ -1,4 +1,4 @@
-FROM sfg-agent-devcontainer AS sfg-sfg-sfg-test
+FROM sfg-agent-devcontainer AS sfg-ros-evaluation
 
 RUN sudo apt update && sudo apt install -y --no-install-recommends \
         iptables \
