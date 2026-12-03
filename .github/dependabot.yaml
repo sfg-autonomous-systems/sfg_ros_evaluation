@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    target-branch: "humble"
+    schedule:
+      interval: "daily"
+    commit-message:
+      prefix: "chore(submodules)"
+    groups:
+      submodules:
+        patterns: ["*"]
